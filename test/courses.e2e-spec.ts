@@ -38,7 +38,7 @@ describe('Cursos de punta a punta (e2e)', () => {
       .query('TRUNCATE "enrollments", "courses" RESTART IDENTITY CASCADE');
 
     const creado = await request(app.getHttpServer())
-      .post('/courses')
+      .post('/v1/courses')
       .set('Authorization', `Bearer ${docenteA.token}`)
       .send({ title: 'Pruebas e2e', level: 'beginner' })
       .expect(201);
@@ -50,9 +50,9 @@ describe('Cursos de punta a punta (e2e)', () => {
     await app.close();
   });
 
-  it('ruta pública: GET /courses lista los cursos sin token', async () => {
+  it('ruta pública: GET /v1/courses lista los cursos sin token', async () => {
     const respuesta = await request(app.getHttpServer())
-      .get('/courses')
+      .get('/v1/courses')
       .expect(200);
 
     expect(respuesta.body.meta.total).toBe(1);
@@ -68,43 +68,43 @@ describe('Cursos de punta a punta (e2e)', () => {
 
   it('ruta protegida: el docente dueño actualiza su curso y el cambio queda guardado', async () => {
     await request(app.getHttpServer())
-      .patch(`/courses/${cursoId}`)
+      .patch(`/v1/courses/${cursoId}`)
       .set('Authorization', `Bearer ${docenteA.token}`)
       .send({ level: 'advanced' })
       .expect(200)
       .expect(({ body }) => expect(body.level).toBe('advanced'));
 
     await request(app.getHttpServer())
-      .get(`/courses/${cursoId}`)
+      .get(`/v1/courses/${cursoId}`)
       .expect(200)
       .expect(({ body }) => expect(body.level).toBe('advanced'));
   });
 
   it('rechazo: sin token la ruta protegida responde 401 y el curso no cambia', async () => {
     const respuesta = await request(app.getHttpServer())
-      .patch(`/courses/${cursoId}`)
+      .patch(`/v1/courses/${cursoId}`)
       .send({ level: 'advanced' })
       .expect(401);
 
     expect(respuesta.body).toMatchObject({
       statusCode: 401,
-      path: `/courses/${cursoId}`,
+      path: `/v1/courses/${cursoId}`,
     });
     await request(app.getHttpServer())
-      .get(`/courses/${cursoId}`)
+      .get(`/v1/courses/${cursoId}`)
       .expect(({ body }) => expect(body.level).toBe('beginner'));
   });
 
   it('rechazo: otro docente recibe 403 con la forma de error común', async () => {
     const respuesta = await request(app.getHttpServer())
-      .patch(`/courses/${cursoId}`)
+      .patch(`/v1/courses/${cursoId}`)
       .set('Authorization', `Bearer ${docenteB.token}`)
       .send({ level: 'advanced' })
       .expect(403);
 
     expect(respuesta.body).toMatchObject({
       statusCode: 403,
-      path: `/courses/${cursoId}`,
+      path: `/v1/courses/${cursoId}`,
       message: 'Solo puede modificar los cursos que creó',
     });
     expect(typeof respuesta.body.timestamp).toBe('string');
@@ -112,7 +112,7 @@ describe('Cursos de punta a punta (e2e)', () => {
 
   it('rechazo: un id que no es número se detiene con 400 antes del caso de uso', async () => {
     await request(app.getHttpServer())
-      .patch('/courses/abc')
+      .patch('/v1/courses/abc')
       .set('Authorization', `Bearer ${docenteA.token}`)
       .send({ level: 'advanced' })
       .expect(400);

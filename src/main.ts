@@ -1,8 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
 import { configurarAplicacion } from './app.setup.js';
+import { crearDocumentoOpenApi } from './openapi/documento.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -24,6 +26,14 @@ async function bootstrap() {
 
   const port = config.getOrThrow<number>('PORT');
   const entorno = config.getOrThrow<string>('NODE_ENV');
+
+  // La interfaz Swagger solo se publica fuera de produccion. En produccion el
+  // contrato se entrega como archivo, sin abrir una consola de pruebas publica.
+  if (entorno !== 'production') {
+    SwaggerModule.setup('docs', app, crearDocumentoOpenApi(app), {
+      jsonDocumentUrl: 'docs-json',
+    });
+  }
 
   await app.listen(port);
 

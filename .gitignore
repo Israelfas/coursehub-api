@@ -62,3 +62,7 @@ GUIA-*
 
 # Artefacto de compilacion de TypeScript
 *.tsbuildinfo
+
+# Entornos locales de Postman: pueden tener contrasenas de prueba
+postman/*.postman_environment.json
+!postman/*.example.json

@@ -1,0 +1,579 @@
+{
+  "info": {
+    "_postman_id": "b0e10fef-8e30-526a-bd3b-4ec0a83e7b88",
+    "name": "CourseHub API v1",
+    "description": "Flujo principal contra el contrato OpenAPI publicado en /docs. No contiene credenciales: la cuenta de estudiante se crea en cada ejecución y las del docente se leen del entorno local.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Salud",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": []
+        },
+        "description": "Ruta neutral a la versión.",
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "02 Registrar estudiante",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cuenta desechable: correo y contraseña se generan en cada ejecución,",
+              "// así la colección no guarda credenciales reales.",
+              "pm.collectionVariables.set('studentEmail', `estudiante.${Date.now()}@example.test`);",
+              "pm.collectionVariables.set('studentPassword', 'p-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "pm.test('La respuesta no trae contraseña ni hash', () => {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b).to.have.all.keys('id', 'email', 'role', 'createdAt');",
+              "  pm.expect(b.role).to.eql('student');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "auth",
+            "register"
+          ]
+        },
+        "description": "Contrato: POST /v1/auth/register → 201 PublicUserSchema.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "03 Iniciar sesión estudiante",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test('Entrega accessToken y user', () => pm.expect(b).to.have.all.keys('accessToken', 'user'));",
+              "pm.collectionVariables.set('studentToken', b.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "auth",
+            "login"
+          ]
+        },
+        "description": "Contrato: POST /v1/auth/login → 200 LoginResponseSchema.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "04 Listar cursos",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Respuesta paginada', () => {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b).to.have.all.keys('items', 'meta');",
+              "  pm.expect(b.items).to.be.an('array');",
+              "  pm.expect(b.meta).to.include.keys('total', 'page', 'limit', 'totalPages');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/courses?limit=5",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "courses?limit=5"
+          ]
+        },
+        "description": "Contrato: GET /v1/courses → 200 PaginatedCoursesSchema. Pública.",
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "05 Mi identidad",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Es la cuenta recién creada', () => {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b.email).to.eql(pm.collectionVariables.get('studentEmail'));",
+              "  pm.expect(b.role).to.eql('student');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "auth",
+            "me"
+          ]
+        },
+        "description": "Contrato: GET /v1/auth/me, protegida con Bearer → 200 AuthenticatedUserSchema.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{studentToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "06 Crear curso sin token",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401 Unauthorized', () => pm.response.to.have.status(401));",
+              "pm.test('El error tiene la forma común del contrato', () => {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b).to.have.all.keys('statusCode', 'path', 'timestamp', 'message');",
+              "  pm.expect(b.statusCode).to.eql(pm.response.code);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "courses"
+          ]
+        },
+        "description": "Contrato: POST /v1/courses sin Authorization → 401 ErrorResponseSchema.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Curso sin autenticación\",\n  \"level\": \"beginner\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "07 Crear curso como estudiante",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403 Forbidden', () => pm.response.to.have.status(403));",
+              "pm.test('El error tiene la forma común del contrato', () => {",
+              "  const b = pm.response.json();",
+              "  pm.expect(b).to.have.all.keys('statusCode', 'path', 'timestamp', 'message');",
+              "  pm.expect(b.statusCode).to.eql(pm.response.code);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "courses"
+          ]
+        },
+        "description": "Contrato: POST /v1/courses con rol student → 403 ErrorResponseSchema.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Curso de un estudiante\",\n  \"level\": \"beginner\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{studentToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "08 Iniciar sesión docente",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const b = pm.response.json();",
+              "pm.test('La cuenta es teacher', () => pm.expect(b.user.role).to.eql('teacher'));",
+              "pm.collectionVariables.set('teacherToken', b.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "auth",
+            "login"
+          ]
+        },
+        "description": "Usa teacherEmail y teacherPassword del entorno local. Esos valores no se guardan en el repositorio.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{teacherEmail}}\",\n  \"password\": \"{{teacherPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "09 Crear curso como docente",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201 Created', () => pm.response.to.have.status(201));",
+              "const b = pm.response.json();",
+              "pm.test('Cumple CourseSchema', () => pm.expect(b).to.have.all.keys('id', 'title', 'level', 'createdByUserId'));",
+              "pm.collectionVariables.set('courseId', b.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/courses",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "courses"
+          ]
+        },
+        "description": "Contrato: POST /v1/courses con rol teacher → 201 CourseSchema.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Contrato publicado\",\n  \"level\": \"intermediate\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{teacherToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "10 Actualizar su curso",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('El nivel cambió', () => pm.expect(pm.response.json().level).to.eql('advanced'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/{{version}}/courses/{{courseId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "{{version}}",
+            "courses",
+            "{{courseId}}"
+          ]
+        },
+        "description": "Contrato: PATCH /v1/courses/{id}, el docente dueño → 200 CourseSchema.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"level\": \"advanced\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{teacherToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3333"
+    },
+    {
+      "key": "version",
+      "value": "v1"
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "studentPassword",
+      "value": ""
+    },
+    {
+      "key": "studentToken",
+      "value": ""
+    },
+    {
+      "key": "teacherToken",
+      "value": ""
+    },
+    {
+      "key": "courseId",
+      "value": ""
+    }
+  ]
+}

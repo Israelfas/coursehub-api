@@ -48,7 +48,7 @@ export async function crearCuentaConToken(
   const servidor = app.getHttpServer();
 
   await request(servidor)
-    .post('/auth/register')
+    .post('/v1/auth/register')
     .send({ email, password: CLAVE_DE_PRUEBA })
     .expect(201);
 
@@ -58,7 +58,7 @@ export async function crearCuentaConToken(
     .update({ email }, { role: rol });
 
   const login = await request(servidor)
-    .post('/auth/login')
+    .post('/v1/auth/login')
     .send({ email, password: CLAVE_DE_PRUEBA })
     .expect(200);
 

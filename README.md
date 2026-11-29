@@ -131,7 +131,7 @@ corresponde a un estudiante.
 
 | Método | Endpoint         | Descripción                        |
 | ------ | ---------------- | ---------------------------------- |
-| POST   | `/auth/register` | Registra una cuenta y devuelve sus datos públicos. |
+| POST   | `/v1/auth/register` | Registra una cuenta y devuelve sus datos públicos. |
 
 ```json
 {
@@ -150,7 +150,7 @@ corresponde a un estudiante.
 
 | Método | Endpoint      | Descripción                                   |
 | ------ | ------------- | --------------------------------------------- |
-| POST   | `/auth/login` | Comprueba las credenciales y devuelve un access token. |
+| POST   | `/v1/auth/login` | Comprueba las credenciales y devuelve un access token. |
 
 ```json
 {
@@ -167,10 +167,10 @@ credencial: no se publica ni se incluye como ejemplo real en este README.
 
 | Ruta | Acceso | Comportamiento |
 | --- | --- | --- |
-| `POST /auth/register` | Pública | Permite crear una cuenta. |
-| `POST /auth/login` | Pública | Emite el access token tras validar credenciales. |
-| `GET /auth/me` | Requiere JWT | Devuelve `{ id, email }` para un Bearer válido; sin token, alterado o expirado responde `401`. |
-| `POST /courses` | Requiere JWT | Conserva las validaciones del DTO: un JWT válido no convierte un body inválido en válido. |
+| `POST /v1/auth/register` | Pública | Permite crear una cuenta. |
+| `POST /v1/auth/login` | Pública | Emite el access token tras validar credenciales. |
+| `GET /v1/auth/me` | Requiere JWT | Devuelve `{ id, email, role }` para un Bearer válido; sin token, alterado o expirado responde `401`. |
+| `POST /v1/courses` | Requiere JWT | Conserva las validaciones del DTO: un JWT válido no convierte un body inválido en válido. |
 
 Las rutas protegidas requieren el encabezado `Authorization: Bearer <accessToken>`.
 Esta etapa solo autentica identidad; todavía no implementa roles ni permisos.
@@ -256,11 +256,11 @@ elevarse solo.
 
 | Ruta                  | Política |
 | --------------------- | -------- |
-| `GET /users`          | **Solo `admin`.** Ruta exclusiva de administración: lista las cuentas y sus roles. |
-| `GET /courses`        | Pública. |
-| `POST /courses`       | `admin` o `teacher`. El creador queda como dueño. |
-| `PATCH /courses/:id`  | `admin`, o el `teacher` que creó ese curso. |
-| `DELETE /courses/:id` | Solo `admin`. |
+| `GET /v1/users`          | **Solo `admin`.** Ruta exclusiva de administración: lista las cuentas y sus roles. |
+| `GET /v1/courses`        | Pública. |
+| `POST /v1/courses`       | `admin` o `teacher`. El creador queda como dueño. |
+| `PATCH /v1/courses/:id`  | `admin`, o el `teacher` que creó ese curso. |
+| `DELETE /v1/courses/:id` | Solo `admin`. |
 
 El orden de los guards importa: `@UseGuards(JwtAuthGuard, RolesGuard)` comprueba
 primero la identidad y después el permiso. `RolesGuard` lee `request.user.role`,
@@ -302,7 +302,7 @@ rutas protegidas siguen exigiendo JWT y rol aunque el origen esté permitido.
 | Ámbito           | Límite |
 | ---------------- | ------ |
 | Toda la API      | 20 solicitudes por minuto. |
-| `POST /auth/login` | 5 intentos por minuto. |
+| `POST /v1/auth/login` | 5 intentos por minuto. |
 
 El límite de login es más estricto porque esa ruta recibe credenciales y es el
 blanco natural de una prueba masiva de contraseñas. Al superarlo responde `429`
@@ -443,16 +443,16 @@ genera la base de datos y no se reutilizan después de eliminar un registro.
 
 | Método | Endpoint                  | Descripción                                                          |
 | ------ | ------------------------- | -------------------------------------------------------------------- |
-| GET    | `/courses`                | Lista cursos paginados; admite `level`, `page`, `limit`, `sortBy` y `order`. |
-| GET    | `/courses?level=beginner` | Lista cursos filtrados por nivel.                                    |
-| GET    | `/courses/:id`            | Consulta un curso por id; responde 404 si no existe.                 |
-| POST   | `/courses`                | Crea un curso; requiere Bearer JWT válido.                          |
-| PATCH  | `/courses/:id`            | Actualiza parte de un curso; 400 por datos inválidos y 404 si falta. |
-| DELETE | `/courses/:id`            | Elimina un curso; responde 404 si no existe.                         |
+| GET    | `/v1/courses`                | Lista cursos paginados; admite `level`, `page`, `limit`, `sortBy` y `order`. |
+| GET    | `/v1/courses?level=beginner` | Lista cursos filtrados por nivel.                                    |
+| GET    | `/v1/courses/:id`            | Consulta un curso por id; responde 404 si no existe.                 |
+| POST   | `/v1/courses`                | Crea un curso; requiere Bearer JWT válido.                          |
+| PATCH  | `/v1/courses/:id`            | Actualiza parte de un curso; 400 por datos inválidos y 404 si falta. |
+| DELETE | `/v1/courses/:id`            | Elimina un curso; responde 404 si no existe.                         |
 
 ### Listado paginado
 
-`GET /courses` devuelve una página de resultados, no la tabla completa.
+`GET /v1/courses` devuelve una página de resultados, no la tabla completa.
 
 | Parámetro | Valor por defecto | Reglas                                      |
 | --------- | ----------------- | ------------------------------------------- |
@@ -463,7 +463,7 @@ genera la base de datos y no se reutilizan después de eliminar un registro.
 | `order`   | `ASC`             | Solo `ASC` o `DESC`; no distingue mayúsculas. |
 
 ```
-GET /courses?level=beginner&page=1&limit=3&sortBy=title&order=ASC
+GET /v1/courses?level=beginner&page=1&limit=3&sortBy=title&order=ASC
 ```
 
 ```json
@@ -490,7 +490,7 @@ podría aparecer en dos páginas distintas o no aparecer en ninguna.
 igual que se pasa un valor, así que aceptarlo tal cual abriría la puerta a
 inyección SQL.
 
-Ejemplo de body para `POST /courses`:
+Ejemplo de body para `POST /v1/courses`:
 
 ```json
 {
@@ -499,11 +499,11 @@ Ejemplo de body para `POST /courses`:
 }
 ```
 
-`POST /courses` responde `201 Created` con ese body válido. Responde `400 Bad
+`POST /v1/courses` responde `201 Created` con ese body válido. Responde `400 Bad
 Request` si `title` está vacío, si `level` no es `beginner`, `intermediate` o
 `advanced`, o si se envían campos adicionales.
 
-En `PATCH /courses/:id` se envían únicamente los campos que se desean cambiar:
+En `PATCH /v1/courses/:id` se envían únicamente los campos que se desean cambiar:
 
 ```json
 {
@@ -520,14 +520,14 @@ El recurso `students` se guarda en la tabla `students` de PostgreSQL.
 
 | Método | Endpoint               | Descripción                                                                     |
 | ------ | ---------------------- | ------------------------------------------------------------------------------- |
-| GET    | `/students`            | Lista estudiantes; admite filtros combinados `career`, `semester` e `isActive`. |
-| GET    | `/students/:id`        | Consulta un estudiante por id.                                                  |
-| POST   | `/students`            | Registra un estudiante.                                                         |
-| PATCH  | `/students/:id`        | Actualiza parcialmente un estudiante.                                           |
-| PATCH  | `/students/:id/status` | Cambia únicamente el estado activo.                                             |
-| DELETE | `/students/:id`        | Elimina un estudiante activo.                                                   |
+| GET    | `/v1/students`            | Lista estudiantes; admite filtros combinados `career`, `semester` e `isActive`. |
+| GET    | `/v1/students/:id`        | Consulta un estudiante por id.                                                  |
+| POST   | `/v1/students`            | Registra un estudiante.                                                         |
+| PATCH  | `/v1/students/:id`        | Actualiza parcialmente un estudiante.                                           |
+| PATCH  | `/v1/students/:id/status` | Cambia únicamente el estado activo.                                             |
+| DELETE | `/v1/students/:id`        | Elimina un estudiante activo.                                                   |
 
-Ejemplo de body para `POST /students`:
+Ejemplo de body para `POST /v1/students`:
 
 ```json
 {
@@ -553,13 +553,13 @@ y del curso, sin exponer el correo.
 
 | Método | Endpoint                           | Descripción                                                 |
 | ------ | ---------------------------------- | ----------------------------------------------------------- |
-| POST   | `/enrollments`                     | Registra una matrícula.                                     |
-| GET    | `/enrollments`                     | Lista matrículas paginadas; admite `search`, `studentId`, `courseId`, `activeOnly`, `page` y `limit`. |
-| GET    | `/students/:studentId/enrollments` | Lista las matrículas de un estudiante existente.            |
-| GET    | `/courses/:courseId/enrollments`   | Lista las matrículas de un curso existente.                 |
-| DELETE | `/enrollments/:id`                 | Cancela una matrícula.                                      |
+| POST   | `/v1/enrollments`                     | Registra una matrícula.                                     |
+| GET    | `/v1/enrollments`                     | Lista matrículas paginadas; admite `search`, `studentId`, `courseId`, `activeOnly`, `page` y `limit`. |
+| GET    | `/v1/students/:studentId/enrollments` | Lista las matrículas de un estudiante existente.            |
+| GET    | `/v1/courses/:courseId/enrollments`   | Lista las matrículas de un curso existente.                 |
+| DELETE | `/v1/enrollments/:id`                 | Cancela una matrícula.                                      |
 
-Ejemplo de request y respuesta exitosa para `POST /enrollments`:
+Ejemplo de request y respuesta exitosa para `POST /v1/enrollments`:
 
 ```json
 {
@@ -590,7 +590,7 @@ Ejemplo de request y respuesta exitosa para `POST /enrollments`:
 
 ### Búsqueda de matrículas
 
-`GET /enrollments` usa `QueryBuilder` porque la consulta atraviesa dos
+`GET /v1/enrollments` usa `QueryBuilder` porque la consulta atraviesa dos
 relaciones y combina condiciones opcionales.
 
 | Parámetro    | Efecto                                                               |
@@ -603,7 +603,7 @@ relaciones y combina condiciones opcionales.
 | `limit`      | Tamaño de página entre 1 y 50; por defecto `10`.                      |
 
 ```
-GET /enrollments?search=nest&activeOnly=true&page=1&limit=5
+GET /v1/enrollments?search=nest&activeOnly=true&page=1&limit=5
 ```
 
 Los filtros se acumulan con `andWhere` y se combinan sin sobrescribirse. Las dos
@@ -623,7 +623,7 @@ significado del filtro.
 
 El endpoint responde `409 Conflict` para una matrícula duplicada, `400 Bad Request`
 para un estudiante inactivo o datos inválidos, y `404 Not Found` si el estudiante o
-el curso no existen. Ejemplo de filtro: `GET /enrollments?studentId=1&courseId=1`.
+el curso no existen. Ejemplo de filtro: `GET /v1/enrollments?studentId=1&courseId=1`.
 
 ## Project setup
 
@@ -646,6 +646,73 @@ $ npm run start:dev
 # production mode
 $ npm run start:prod
 ```
+
+## Contrato OpenAPI y versionado
+
+### Versión explícita en la URI
+
+Todas las rutas de recursos llevan la versión en la URI: `/v1/courses`,
+`/v1/auth/login`, `/v1/students`. La única excepción es `GET /`, la
+comprobación de salud, que es neutral a la versión para que un monitor no
+cambie de URL. La ruta sin versión, por ejemplo `/courses`, responde `404`.
+
+Política de versionado:
+
+- Un cambio compatible, como agregar un campo opcional o una ruta nueva, se
+  publica dentro de `v1`.
+- Un cambio incompatible, como quitar o renombrar un campo, cambiar un tipo o
+  endurecer una validación, se publica como `v2`. `v1` sigue disponible hasta
+  que se anuncie su retiro; no se retira en el mismo cambio.
+- El versionado se activa en `src/app.setup.ts` antes de generar el documento
+  OpenAPI, así la documentación muestra las rutas reales.
+
+### Swagger
+
+Con la API en marcha y fuera de producción:
+
+| Recurso | URL |
+| ------- | --- |
+| Interfaz Swagger | `http://localhost:3333/docs` |
+| Documento OpenAPI en JSON | `http://localhost:3333/docs-json` |
+
+El contrato describe cada recurso, sus DTO de entrada, sus respuestas y los
+errores `400`, `401`, `403`, `404` y `409` con la forma común
+`ErrorResponseSchema`. Las rutas protegidas aparecen con candado y declaran el
+esquema `bearer` (JWT). Para probarlas desde Swagger: iniciar sesión en
+`POST /v1/auth/login`, copiar `accessToken` y pegarlo en **Authorize**.
+
+En producción la interfaz no se publica.
+
+`test/contrato.e2e-spec.ts` comprueba que el contrato y la API coinciden.
+
+### Colección de Postman
+
+`postman/CourseHub-API-v1.postman_collection.json` recorre el flujo principal:
+salud, registro, inicio de sesión, lectura de cursos, operación protegida,
+rechazos `401` y `403`, y creación y edición de un curso como docente. Cada
+solicitud tiene pruebas que comparan la respuesta con el contrato.
+
+La colección no guarda credenciales:
+
+- La cuenta de estudiante se crea en cada ejecución con correo y contraseña
+  generados.
+- Los tokens se guardan en variables de la colección mientras corre.
+- La cuenta de docente se lee del entorno. Copiar
+  `postman/CourseHub-local.postman_environment.example.json` como
+  `postman/CourseHub-local.postman_environment.json`, que está en
+  `.gitignore`, y completar `teacherEmail` y `teacherPassword` con una cuenta
+  de práctica que tenga rol `teacher`.
+
+Para ejecutarla, con la API en marcha, importar la colección y el entorno en
+Postman y usar **Run collection**, o correrla desde la consola:
+
+```bash
+npx newman run postman/CourseHub-API-v1.postman_collection.json \
+  -e postman/CourseHub-local.postman_environment.json
+```
+
+Las 10 solicitudes deben pasar sin fallos. El inicio de sesión admite 5
+intentos por minuto, así que dos ejecuciones seguidas pueden recibir `429`.
 
 ## Pruebas unitarias
 
@@ -702,7 +769,8 @@ tablas. Por eso el conjunto da el mismo resultado cada vez que se ejecuta.
 | Archivo | Qué verifica |
 | ------- | ------------ |
 | `test/app.e2e-spec.ts` | Ruta pública `GET /`. |
-| `test/courses.e2e-spec.ts` | Ruta pública `GET /courses`; ruta protegida `PATCH /courses/:id` con el token del docente dueño; rechazos con 401 sin token, 403 con otro docente y 400 con un id inválido. |
+| `test/contrato.e2e-spec.ts` | Que cada operación del contrato OpenAPI exista en la API, que las rutas protegidas declaren Bearer, 401 y 403, y que el contrato no exponga secretos. |
+| `test/courses.e2e-spec.ts` | Ruta pública `GET /v1/courses`; ruta protegida `PATCH /v1/courses/:id` con el token del docente dueño; rechazos con 401 sin token, 403 con otro docente y 400 con un id inválido. |
 
 ## Verificaciones locales antes de subir cambios
 
