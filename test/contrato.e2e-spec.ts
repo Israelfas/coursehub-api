@@ -105,6 +105,30 @@ describe('Contrato OpenAPI (e2e)', () => {
     });
   });
 
+  it('cada error documentado trae un ejemplo de su propio código', () => {
+    for (const [metodo, ruta, op] of operaciones()) {
+      for (const [codigo, respuesta] of Object.entries(op.responses)) {
+        if (Number(codigo) < 400) continue;
+
+        const ejemplo = (
+          respuesta as {
+            content?: Record<
+              string,
+              { example?: { statusCode: number; path: string } }
+            >;
+          }
+        ).content?.['application/json']?.example;
+        const clave = `${metodo} ${ruta} ${codigo}`;
+
+        // Sin ejemplo propio, Swagger mostraria el del esquema comun, que es
+        // de otro codigo y otra ruta: el lector veria un error que no pasa.
+        expect(ejemplo, clave).toBeDefined();
+        expect(ejemplo?.statusCode, clave).toBe(Number(codigo));
+        expect(ejemplo?.path, clave).toMatch(/^\/v1\//);
+      }
+    }
+  });
+
   it('el contrato no expone secretos ni detalles internos', () => {
     const texto = JSON.stringify(documento);
 

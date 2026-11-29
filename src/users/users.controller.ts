@@ -22,8 +22,8 @@ export class UsersController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Lista las cuentas. Solo admin' })
-  @ConToken()
-  @Prohibido('El token es válido, pero la cuenta no es admin.')
+  @ConToken('/v1/users')
+  @Prohibido('El token es válido, pero la cuenta no es admin.', '/v1/users')
   @ApiOkResponse({
     description: 'Cuentas registradas, sin hash de contraseña.',
     type: [PublicUserSchema],

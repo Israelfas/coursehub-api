@@ -9,20 +9,23 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
-  ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
-  ApiTooManyRequestsResponse,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { ConToken, DatosInvalidos } from '../openapi/respuestas.js';
+import {
+  Conflicto,
+  ConToken,
+  CUERPO_INVALIDO,
+  DatosInvalidos,
+  DemasiadosIntentos,
+  NoAutenticado,
+} from '../openapi/respuestas.js';
 import {
   AuthenticatedUserSchema,
-  ErrorResponseSchema,
   LoginResponseSchema,
   PublicUserSchema,
 } from '../openapi/schemas.js';
@@ -47,10 +50,13 @@ export class AuthController {
       'Cuenta creada. La respuesta nunca incluye la contraseña ni su hash.',
     type: PublicUserSchema,
   })
-  @DatosInvalidos()
-  @ApiConflictResponse({
-    description: 'Ya existe una cuenta con ese correo.',
-    type: ErrorResponseSchema,
+  @DatosInvalidos(CUERPO_INVALIDO, {
+    path: '/v1/auth/register',
+    message: ['password must be longer than or equal to 8 characters'],
+  })
+  @Conflicto('Ya existe una cuenta con ese correo.', {
+    path: '/v1/auth/register',
+    message: 'Ya existe una cuenta con este correo',
   })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
@@ -67,16 +73,18 @@ export class AuthController {
     description: 'Credenciales correctas.',
     type: LoginResponseSchema,
   })
-  @DatosInvalidos()
-  @ApiUnauthorizedResponse({
-    description:
-      'Correo o contraseña incorrectos. El mensaje no dice cuál de los dos falló.',
-    type: ErrorResponseSchema,
+  @DatosInvalidos(CUERPO_INVALIDO, {
+    path: '/v1/auth/login',
+    message: ['email must be an email'],
   })
-  @ApiTooManyRequestsResponse({
-    description: 'Más de 5 intentos por minuto desde la misma dirección.',
-    type: ErrorResponseSchema,
-  })
+  @NoAutenticado(
+    'Correo o contraseña incorrectos. El mensaje no dice cuál de los dos falló.',
+    { path: '/v1/auth/login', message: 'Credenciales inválidas' },
+  )
+  @DemasiadosIntentos(
+    'Más de 5 intentos por minuto desde la misma dirección.',
+    '/v1/auth/login',
+  )
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
@@ -85,7 +93,7 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Identidad de quien envía el token' })
-  @ConToken()
+  @ConToken('/v1/auth/me')
   @ApiOkResponse({
     description: 'Claims verificadas del token.',
     type: AuthenticatedUserSchema,

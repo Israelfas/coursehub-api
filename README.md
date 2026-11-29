@@ -676,8 +676,9 @@ Con la API en marcha y fuera de producción:
 | Documento OpenAPI en JSON | `http://localhost:3333/docs-json` |
 
 El contrato describe cada recurso, sus DTO de entrada, sus respuestas y los
-errores `400`, `401`, `403`, `404` y `409` con la forma común
-`ErrorResponseSchema`. Las rutas protegidas aparecen con candado y declaran el
+errores `400`, `401`, `403`, `404`, `409` y `429` con la forma común
+`ErrorResponseSchema`. Cada error trae un ejemplo con el mensaje real que
+devuelve esa ruta. Las rutas protegidas aparecen con candado y declaran el
 esquema `bearer` (JWT). Para probarlas desde Swagger: iniciar sesión en
 `POST /v1/auth/login`, copiar `accessToken` y pegarlo en **Authorize**.
 
@@ -769,7 +770,7 @@ tablas. Por eso el conjunto da el mismo resultado cada vez que se ejecuta.
 | Archivo | Qué verifica |
 | ------- | ------------ |
 | `test/app.e2e-spec.ts` | Ruta pública `GET /`. |
-| `test/contrato.e2e-spec.ts` | Que cada operación del contrato OpenAPI exista en la API, que las rutas protegidas declaren Bearer, 401 y 403, y que el contrato no exponga secretos. |
+| `test/contrato.e2e-spec.ts` | Que cada operación del contrato OpenAPI exista en la API, que las rutas protegidas declaren Bearer, 401 y 403, que cada error documentado traiga un ejemplo de su propio código y que el contrato no exponga secretos. |
 | `test/courses.e2e-spec.ts` | Ruta pública `GET /v1/courses`; ruta protegida `PATCH /v1/courses/:id` con el token del docente dueño; rechazos con 401 sin token, 403 con otro docente y 400 con un id inválido. |
 
 ## Verificaciones locales antes de subir cambios
