@@ -27,6 +27,8 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],
-  exports: [PassportModule],
+  // JwtModule se comparte para que el gateway de cursos verifique el mismo
+  // token en el handshake, con el mismo secreto y vencimiento.
+  exports: [PassportModule, JwtModule],
 })
 export class AuthModule {}

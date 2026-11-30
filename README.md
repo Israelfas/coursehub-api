@@ -56,6 +56,10 @@ cp .env.example .env
 | `DB_PASSWORD` | Contraseña del usuario        | -             | Sí          |
 | `JWT_SECRET` | Secreto para firmar y verificar JWT (mínimo 32 caracteres). | - | Sí |
 | `JWT_EXPIRES_IN` | Duración del access token. | `15m` | No |
+| `CORS_ORIGINS` | Orígenes web permitidos, separados por comas. También aplican al WebSocket. | `http://localhost:3000` | No |
+| `DB_SYNCHRONIZE` | Fuerza `synchronize` de TypeORM. Sin valor, sigue a `NODE_ENV`. | según `NODE_ENV` | No |
+| `THROTTLE_LIMIT` | Solicitudes permitidas por dirección en cada ventana. | `20` | No |
+| `THROTTLE_TTL_MS` | Duración de la ventana del límite, en milisegundos. | `60000` | No |
 
 `.env` está excluido del repositorio y nunca debe publicarse. `.env.example` sí
 se comparte: lleva los nombres esperados con valores ficticios, para que otra
@@ -102,8 +106,13 @@ imprime la contraseña ni el objeto de configuración completo.
 deba acordarse de editar antes de publicar:
 
 ```ts
-synchronize: config.getOrThrow<string>('NODE_ENV') === 'development',
+synchronize:
+  config.get<boolean>('DB_SYNCHRONIZE') ?? entorno !== 'production',
 ```
+
+`DB_SYNCHRONIZE` solo existe para una base desechable de práctica, como la del
+entorno Docker de abajo, que nace vacía y necesita sus tablas. Una base con
+datos reales nunca lo activa.
 
 | Decisión           | `development`                | `production`                     |
 | ------------------ | ---------------------------- | -------------------------------- |
@@ -118,10 +127,6 @@ fuera de desarrollo el esquema se cambia únicamente con migraciones.
 
 Esta configuración deja la aplicación en posición de adoptar migraciones, pero
 todavía no las implementa.
-
-La conexión usa `synchronize: true`, por lo que TypeORM crea la tabla `courses`
-automáticamente en el primer arranque. Esta opción es útil solo en desarrollo;
-en producción se usan migraciones.
 
 ## Cuentas de usuario
 
@@ -301,8 +306,8 @@ rutas protegidas siguen exigiendo JWT y rol aunque el origen esté permitido.
 
 | Ámbito           | Límite |
 | ---------------- | ------ |
-| Toda la API      | 20 solicitudes por minuto. |
-| `POST /v1/auth/login` | 5 intentos por minuto. |
+| Toda la API      | 20 solicitudes por minuto, ajustable con `THROTTLE_LIMIT` y `THROTTLE_TTL_MS`. |
+| `POST /v1/auth/login` | 5 intentos por minuto, fijo en el código. |
 
 El límite de login es más estricto porque esa ruta recibe credenciales y es el
 blanco natural de una prueba masiva de contraseñas. Al superarlo responde `429`
@@ -715,6 +720,146 @@ npx newman run postman/CourseHub-API-v1.postman_collection.json \
 Las 10 solicitudes deben pasar sin fallos. El inicio de sesión admite 5
 intentos por minuto, así que dos ejecuciones seguidas pueden recibir `429`.
 
+## Docker: imagen y entorno reproducible
+
+### Imagen multietapa
+
+`Dockerfile` separa la compilación de la ejecución:
+
+| Etapa | Qué hace | ¿Llega a la imagen final? |
+| ----- | -------- | ------------------------- |
+| `base` | Node 22 slim con npm 12, la versión que escribió `package-lock.json`. | No |
+| `build` | `npm ci` completo y `npm run build`. | Solo `dist/` |
+| `deps` | `npm ci --omit=dev`: dependencias de producción. | Solo `node_modules/` |
+| `runtime` | Node 22 slim, `NODE_ENV=production`, usuario `node` sin privilegios. | Sí |
+
+La imagen final no contiene código TypeScript, pruebas, herramientas de
+desarrollo ni archivos `.env`. `.dockerignore` deja fuera del contexto de
+construcción `node_modules`, `dist`, los `.env`, `.git`, las pruebas y la
+documentación. Tiene un `HEALTHCHECK` que consulta `GET /`.
+
+`typescript` sí aparece dentro de la imagen, pero no por un error de la
+construcción: `@nestjs/swagger` 12 lo declara como dependencia de producción.
+
+### Configuración externa
+
+La imagen recibe nombres de variables, nunca valores. `docker-compose.yml` los
+lee de `.env.docker`, que está en `.gitignore`; `.env.docker.example` documenta
+cada uno con valores de práctica que hay que reemplazar:
+
+| Variable | Uso en el entorno Docker |
+| -------- | ------------------------ |
+| `API_PORT` | Puerto del equipo donde se publica la API. Por defecto `8080`. |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Crean la base del contenedor `db` y conectan la API a ella. |
+| `JWT_SECRET` | Secreto de firma de los JWT, mínimo 32 caracteres, propio de cada entorno. |
+| `JWT_EXPIRES_IN` | Duración del access token. |
+| `CORS_ORIGINS` | Orígenes web permitidos para HTTP y WebSocket. |
+| `DB_SYNCHRONIZE` | `true` solo porque esta base es desechable y nace vacía. |
+| `THROTTLE_LIMIT`, `THROTTLE_TTL_MS` | Límite general de solicitudes. |
+
+Si falta una variable obligatoria, `docker compose` se detiene y la nombra en
+lugar de arrancar con un valor por defecto inseguro. La base no publica su
+puerto: solo la API la alcanza, por la red interna de Docker.
+
+### Guía de ejecución
+
+Requisito: Docker Desktop o Docker Engine con Compose.
+
+```bash
+cp .env.docker.example .env.docker     # y reemplazar las claves de práctica
+docker compose --env-file .env.docker up --build -d
+docker compose --env-file .env.docker ps   # api y db deben estar "healthy"
+curl http://localhost:8080/                 # CourseHub API esta en linea!
+```
+
+La API corre con `NODE_ENV=production`, así que `/docs` no se publica. El flujo
+principal se recorre igual que en local, cambiando la URL base a
+`http://localhost:8080`: registro, inicio de sesión, `GET /v1/courses` y
+`GET /v1/auth/me`. Para crear cursos hace falta una cuenta `teacher`; en este
+entorno el rol se asigna dentro del contenedor de la base:
+
+```bash
+docker compose --env-file .env.docker exec db \
+  psql -U coursehub -d coursehub \
+  -c "UPDATE users SET role = 'teacher' WHERE email = 'correo@ejemplo.test';"
+```
+
+Para detener el entorno: `docker compose --env-file .env.docker down`. Con
+`down -v` también se borra el volumen de la base.
+
+## Carga básica
+
+`scripts/carga-basica.mjs` envía solicitudes repetidas a una ruta y mide
+latencia y códigos de respuesta. Es una observación, no una certificación de
+capacidad. Solo acepta `localhost`, como máximo 60 segundos y 20 clientes, para
+que no pueda usarse contra un servicio ajeno.
+
+```bash
+node scripts/carga-basica.mjs [url] [segundos] [concurrencia]
+node scripts/carga-basica.mjs http://localhost:8080/v1/courses?limit=10 10 5
+```
+
+**Hipótesis.** Con 5 clientes durante 10 segundos contra el entorno Docker,
+`GET /v1/courses?limit=10` responde sin errores 5xx y con p95 menor a 50 ms. El
+límite general de 20 solicitudes por minuto debería cortar casi todo con `429`.
+
+**Resultado observado** en un equipo de desarrollo con Docker Desktop y 8
+cursos en la base:
+
+| Configuración | Solicitudes | 200 | 429 | p50 | p95 | p99 |
+| ------------- | ----------- | --- | --- | --- | --- | --- |
+| Límite por defecto, 20 por minuto | 14 704 | 20 | 14 684 | 2.8 ms | 6.7 ms | 9.8 ms |
+| `THROTTLE_LIMIT=100000`, solo para medir | 6 123 | 6 123 | 0 | 7.4 ms | 14.8 ms | 20.1 ms |
+
+**Observaciones.**
+
+- Con el límite real, solo 20 solicitudes llegan a la base. El resto se
+  rechaza antes de llegar al controlador, por eso el `429` es más rápido que
+  una respuesta normal.
+- Para medir la ruta en sí hubo que subir el límite, solo en el entorno de
+  práctica. Con eso no hubo errores ni fallos de red y el p95 quedó en unos
+  15 ms, dentro de la hipótesis.
+- El resultado depende del equipo, de que la base esté en la misma máquina y
+  de que la tabla sea pequeña. No dice cuántos usuarios soporta un servidor
+  real.
+
+## Extensión: avisos de cursos por WebSocket
+
+De las tres extensiones posibles se eligió **WebSocket**, porque resuelve un
+caso visible del dominio sin cambiar la API REST. Una pantalla que lista cursos
+se entera de un curso nuevo sin volver a consultar `GET /v1/courses`.
+
+**Alcance, deliberadamente pequeño:** un único evento del servidor al cliente.
+
+| Elemento | Valor |
+| -------- | ----- |
+| Espacio de nombres | `/v1/courses`, versionado igual que las rutas REST |
+| Evento | `course.created` con `{ id, title, level }` |
+| Cuándo se emite | Después de guardar un curso creado con `POST /v1/courses` |
+| Autenticación | JWT de la API en el handshake: `{ auth: { token } }` |
+
+El aviso solo lleva los campos públicos del curso, no `createdByUserId`. Una
+conexión sin token o con un token inválido o vencido recibe `connect_error`
+con `Unauthorized` y nunca queda suscrita. Los orígenes web permitidos son los
+de `CORS_ORIGINS`.
+
+Fuera del alcance: mensajes del cliente al servidor, salas por curso, avisos de
+edición o borrado y escalar los sockets a varias instancias. Crear, editar y
+borrar siguen pasando por HTTP, con sus guards, DTO y pruebas.
+
+**Cómo comprobarla.** Con la API en marcha, por ejemplo con Docker, y un
+`accessToken` obtenido en `POST /v1/auth/login`:
+
+```bash
+COURSEHUB_TOKEN=<accessToken> node scripts/escuchar-cursos.mjs http://localhost:8080
+```
+
+El script queda esperando. Al crear un curso con una cuenta `teacher` o `admin`
+imprime el aviso. Sin `COURSEHUB_TOKEN` muestra
+`Conexion rechazada: Unauthorized` y termina.
+
+`test/avisos.e2e-spec.ts` lo verifica con un cliente real de Socket.IO.
+
 ## Pruebas unitarias
 
 Las pruebas unitarias usan Vitest y no necesitan PostgreSQL, red ni el archivo
@@ -771,6 +916,7 @@ tablas. Por eso el conjunto da el mismo resultado cada vez que se ejecuta.
 | ------- | ------------ |
 | `test/app.e2e-spec.ts` | Ruta pública `GET /`. |
 | `test/contrato.e2e-spec.ts` | Que cada operación del contrato OpenAPI exista en la API, que las rutas protegidas declaren Bearer, 401 y 403, que cada error documentado traiga un ejemplo de su propio código y que el contrato no exponga secretos. |
+| `test/avisos.e2e-spec.ts` | Extensión WebSocket: un cliente con JWT recibe `course.created` al crear un curso; sin token o con un token alterado la conexión se rechaza; un intento rechazado con 403 no genera aviso. |
 | `test/courses.e2e-spec.ts` | Ruta pública `GET /v1/courses`; ruta protegida `PATCH /v1/courses/:id` con el token del docente dueño; rechazos con 401 sin token, 403 con otro docente y 400 con un id inválido. |
 
 ## Verificaciones locales antes de subir cambios

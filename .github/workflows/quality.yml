@@ -69,6 +69,17 @@ jobs:
       - name: Compilar
         run: npm run build
 
+  imagen:
+    name: Construccion de la imagen Docker
+    # Comprueba que el Dockerfile multietapa sigue construyendo con el codigo
+    # actual. La imagen no se publica en ningun registro.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir la imagen
+        run: docker build -t coursehub-api:ci .
+
   dependencias:
     name: Revision de dependencias
     # Compara las dependencias que agrega una solicitud de cambio contra la

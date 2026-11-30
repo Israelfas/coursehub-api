@@ -66,3 +66,6 @@ GUIA-*
 # Entornos locales de Postman: pueden tener contrasenas de prueba
 postman/*.postman_environment.json
 !postman/*.example.json
+
+# Configuracion local de docker compose: claves de practica propias
+.env.docker

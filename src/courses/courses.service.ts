@@ -4,6 +4,7 @@ import { FindOptionsOrder, Repository } from 'typeorm';
 import { CoursesQueryDto } from './dto/courses-query.dto.js';
 import { CreateCourseDto } from './dto/create-course.dto.js';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type.js';
+import { CoursesGateway } from './courses.gateway.js';
 import { Course } from './entities/course.entity.js';
 
 type PaginatedCourses = {
@@ -16,6 +17,7 @@ export class CoursesService {
   constructor(
     @InjectRepository(Course)
     private readonly courses: Repository<Course>,
+    private readonly avisos: CoursesGateway,
   ) {}
 
   async findAll(query: CoursesQueryDto): Promise<PaginatedCourses> {
@@ -44,15 +46,20 @@ export class CoursesService {
     return course;
   }
 
-  create(
+  async create(
     createCourseDto: CreateCourseDto,
     actor: AuthenticatedUser,
   ): Promise<Course> {
     // El dueno sale de la identidad autenticada, nunca del cuerpo HTTP: si el
     // cliente pudiera enviarlo, cualquiera se declararia dueno de un curso.
-    return this.courses.save(
+    const curso = await this.courses.save(
       this.courses.create({ ...createCourseDto, createdByUserId: actor.id }),
     );
+
+    // Se avisa despues de guardar: un cliente nunca recibe un curso que luego
+    // no exista. Si nadie esta conectado, el aviso simplemente no llega a nadie.
+    this.avisos.cursoCreado(curso);
+    return curso;
   }
 
   async remove(id: number): Promise<Course> {

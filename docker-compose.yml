@@ -1,0 +1,53 @@
+# Entorno de practica reproducible: la API construida con el Dockerfile y un
+# PostgreSQL propio y desechable. Los valores salen de .env.docker, que no se
+# sube; .env.docker.example documenta cada variable sin valores reales.
+#
+#   cp .env.docker.example .env.docker   # y cambiar las claves de practica
+#   docker compose --env-file .env.docker up --build
+#
+# Cada ${VAR:?...} detiene el arranque si falta la variable, en vez de usar un
+# valor por defecto inseguro.
+
+name: coursehub
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:?falta DB_NAME en .env.docker}
+      POSTGRES_USER: ${DB_USER:?falta DB_USER en .env.docker}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD en .env.docker}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Sin puertos publicados: solo la API llega a la base, por la red interna.
+
+  api:
+    build: .
+    image: coursehub-api:local
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:?falta DB_NAME en .env.docker}
+      DB_USER: ${DB_USER:?falta DB_USER en .env.docker}
+      DB_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD en .env.docker}
+      JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET en .env.docker}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-false}
+      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-20}
+      THROTTLE_TTL_MS: ${THROTTLE_TTL_MS:-60000}
+    ports:
+      - '${API_PORT:-8080}:3000'
+
+volumes:
+  db-data:

@@ -32,6 +32,11 @@ import { StudentsModule } from './students/students.module.js';
         JWT_SECRET: Joi.string().min(32).required(),
         JWT_EXPIRES_IN: Joi.string().default('15m'),
         CORS_ORIGINS: Joi.string().default('http://localhost:3000'),
+        // Sin valor, synchronize sigue a NODE_ENV. Solo se fuerza en una base
+        // desechable de practica, como la de docker-compose.yml.
+        DB_SYNCHRONIZE: Joi.boolean(),
+        THROTTLE_LIMIT: Joi.number().integer().min(1).default(20),
+        THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(60_000),
       }),
     }),
     TypeOrmModule.forRootAsync({
@@ -59,15 +64,25 @@ import { StudentsModule } from './students/students.module.js';
           autoLoadEntities: true,
           // Solo en desarrollo y pruebas: en produccion el esquema se cambia con
           // migraciones revisadas, nunca de forma implicita al arrancar.
-          synchronize: entorno !== 'production',
+          synchronize:
+            config.get<boolean>('DB_SYNCHRONIZE') ?? entorno !== 'production',
           // En pruebas cada arranque parte de un esquema vacio, asi el conjunto
           // e2e no depende de datos que quedaron de una ejecucion anterior.
           dropSchema: entorno === 'test',
         };
       },
     }),
-    // Limite general: 20 solicitudes por minuto desde la misma direccion.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 20 }]),
+    // Limite general por direccion: 20 solicitudes por minuto salvo que el
+    // entorno diga otra cosa. El limite del login (5/min) no se configura.
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => [
+        {
+          ttl: config.getOrThrow<number>('THROTTLE_TTL_MS'),
+          limit: config.getOrThrow<number>('THROTTLE_LIMIT'),
+        },
+      ],
+    }),
     CoursesModule,
     StudentsModule,
     EnrollmentsModule,

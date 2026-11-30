@@ -1,0 +1,30 @@
+# Lo que nunca entra al contexto de construccion de la imagen.
+
+# Dependencias y resultados locales: la imagen instala y compila por su cuenta.
+node_modules
+dist
+coverage
+*.tsbuildinfo
+*.log
+
+# Secretos y configuracion local: la imagen recibe variables, no archivos.
+.env
+.env.*
+
+# Repositorio, editor y herramientas que la API no necesita para ejecutarse.
+.git
+.github
+.qodo
+.vscode
+.idea
+
+# Pruebas, colecciones, scripts y documentacion.
+test
+postman
+scripts
+*.md
+
+# Archivos de Docker: cambiarlos no debe invalidar la cache de la compilacion.
+Dockerfile
+docker-compose.yml
+.dockerignore

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module.js';
 import { CoursesController } from './courses.controller.js';
+import { CoursesGateway } from './courses.gateway.js';
 import { CoursesService } from './courses.service.js';
 import { COURSE_REPOSITORY } from './application/ports/course.repository.js';
 import { UpdateCourseUseCase } from './application/update-course.use-case.js';
@@ -13,6 +14,7 @@ import { TypeOrmCourseRepository } from './infrastructure/typeorm-course.reposit
   controllers: [CoursesController],
   providers: [
     CoursesService,
+    CoursesGateway,
     UpdateCourseUseCase,
     // El caso de uso pide COURSE_REPOSITORY; aqui se decide que implementacion
     // concreta lo satisface. Cambiarla no obliga a tocar la regla de negocio.
