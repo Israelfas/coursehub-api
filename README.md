@@ -747,18 +747,26 @@ La imagen recibe nombres de variables, nunca valores. `docker-compose.yml` los
 lee de `.env.docker`, que está en `.gitignore`; `.env.docker.example` documenta
 cada uno con valores de práctica que hay que reemplazar:
 
-| Variable | Uso en el entorno Docker |
-| -------- | ------------------------ |
-| `API_PORT` | Puerto del equipo donde se publica la API. Por defecto `8080`. |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Crean la base del contenedor `db` y conectan la API a ella. |
-| `JWT_SECRET` | Secreto de firma de los JWT, mínimo 32 caracteres, propio de cada entorno. |
-| `JWT_EXPIRES_IN` | Duración del access token. |
-| `CORS_ORIGINS` | Orígenes web permitidos para HTTP y WebSocket. |
-| `DB_SYNCHRONIZE` | `true` solo porque esta base es desechable y nace vacía. |
-| `THROTTLE_LIMIT`, `THROTTLE_TTL_MS` | Límite general de solicitudes. |
+| Variable en `.env.docker` | Llega a la API como | Uso |
+| ------------------------- | ------------------- | --- |
+| `API_PORT` | - | Puerto del equipo donde se publica la API. Por defecto `8080`. |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Crean la base del contenedor `db` y conectan la API a ella. |
+| `API_JWT_SECRET` | `JWT_SECRET` | Secreto de firma de los JWT, mínimo 32 caracteres, propio de cada entorno. |
+| `API_JWT_EXPIRES_IN` | `JWT_EXPIRES_IN` | Duración del access token. |
+| `API_CORS_ORIGINS` | `CORS_ORIGINS` | Orígenes web permitidos para HTTP y WebSocket. |
+| `API_DB_SYNCHRONIZE` | `DB_SYNCHRONIZE` | `true` solo porque esta base es desechable y nace vacía. |
+| `API_THROTTLE_LIMIT`, `API_THROTTLE_TTL_MS` | `THROTTLE_LIMIT`, `THROTTLE_TTL_MS` | Límite general de solicitudes. |
 
-Si falta una variable obligatoria, `docker compose` se detiene y la nombra en
-lugar de arrancar con un valor por defecto inseguro. La base no publica su
+Los nombres son distintos a los del `.env` de desarrollo a propósito. Compose
+lee por su cuenta el `.env` de la carpeta del proyecto; si los nombres
+coincidieran, la contraseña y el secreto JWT locales terminarían en el
+contenedor sin que nadie lo note. Si falta una variable obligatoria,
+`docker compose` se detiene y la nombra en lugar de arrancar con un valor por
+defecto inseguro:
+
+```
+required variable POSTGRES_DB is missing a value: falta POSTGRES_DB en .env.docker
+``` La base no publica su
 puerto: solo la API la alcanza, por la red interna de Docker.
 
 ### Guía de ejecución
@@ -799,17 +807,26 @@ node scripts/carga-basica.mjs [url] [segundos] [concurrencia]
 node scripts/carga-basica.mjs http://localhost:8080/v1/courses?limit=10 10 5
 ```
 
+Para medir la ruta sin el límite general, solo en el entorno de práctica, se
+reinicia la API con otro valor y después se vuelve al normal:
+
+```bash
+API_THROTTLE_LIMIT=100000 docker compose --env-file .env.docker up -d api
+node scripts/carga-basica.mjs
+docker compose --env-file .env.docker up -d api   # límite de .env.docker
+```
+
 **Hipótesis.** Con 5 clientes durante 10 segundos contra el entorno Docker,
 `GET /v1/courses?limit=10` responde sin errores 5xx y con p95 menor a 50 ms. El
 límite general de 20 solicitudes por minuto debería cortar casi todo con `429`.
 
-**Resultado observado** en un equipo de desarrollo con Docker Desktop y 8
+**Resultado observado** en un equipo de desarrollo con Docker Desktop y 9
 cursos en la base:
 
 | Configuración | Solicitudes | 200 | 429 | p50 | p95 | p99 |
 | ------------- | ----------- | --- | --- | --- | --- | --- |
-| Límite por defecto, 20 por minuto | 14 704 | 20 | 14 684 | 2.8 ms | 6.7 ms | 9.8 ms |
-| `THROTTLE_LIMIT=100000`, solo para medir | 6 123 | 6 123 | 0 | 7.4 ms | 14.8 ms | 20.1 ms |
+| Límite por defecto, 20 por minuto | 19 370 | 20 | 19 350 | 2.1 ms | 5.4 ms | 8.2 ms |
+| `API_THROTTLE_LIMIT=100000`, solo para medir | 8 657 | 8 657 | 0 | 4.7 ms | 12.6 ms | 16.7 ms |
 
 **Observaciones.**
 
@@ -818,7 +835,7 @@ cursos en la base:
   una respuesta normal.
 - Para medir la ruta en sí hubo que subir el límite, solo en el entorno de
   práctica. Con eso no hubo errores ni fallos de red y el p95 quedó en unos
-  15 ms, dentro de la hipótesis.
+  13 ms, dentro de la hipótesis.
 - El resultado depende del equipo, de que la base esté en la misma máquina y
   de que la tabla sea pequeña. No dice cuántos usuarios soporta un servidor
   real.

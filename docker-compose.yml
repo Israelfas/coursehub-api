@@ -5,8 +5,10 @@
 #   cp .env.docker.example .env.docker   # y cambiar las claves de practica
 #   docker compose --env-file .env.docker up --build
 #
-# Cada ${VAR:?...} detiene el arranque si falta la variable, en vez de usar un
-# valor por defecto inseguro.
+# Los nombres (POSTGRES_*, API_*) son distintos a los del .env de desarrollo a
+# proposito: Compose lee el .env del proyecto por su cuenta, y asi nunca toma
+# de ahi la contrasena o el secreto JWT locales. Cada ${VAR:?...} detiene el
+# arranque si la variable falta, en vez de usar un valor por defecto inseguro.
 
 name: coursehub
 
@@ -14,9 +16,9 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: ${DB_NAME:?falta DB_NAME en .env.docker}
-      POSTGRES_USER: ${DB_USER:?falta DB_USER en .env.docker}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD en .env.docker}
+      POSTGRES_DB: ${POSTGRES_DB:?falta POSTGRES_DB en .env.docker}
+      POSTGRES_USER: ${POSTGRES_USER:?falta POSTGRES_USER en .env.docker}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env.docker}
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -37,15 +39,15 @@ services:
       PORT: 3000
       DB_HOST: db
       DB_PORT: 5432
-      DB_NAME: ${DB_NAME:?falta DB_NAME en .env.docker}
-      DB_USER: ${DB_USER:?falta DB_USER en .env.docker}
-      DB_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD en .env.docker}
-      JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET en .env.docker}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
-      DB_SYNCHRONIZE: ${DB_SYNCHRONIZE:-false}
-      THROTTLE_LIMIT: ${THROTTLE_LIMIT:-20}
-      THROTTLE_TTL_MS: ${THROTTLE_TTL_MS:-60000}
+      DB_NAME: ${POSTGRES_DB:?falta POSTGRES_DB en .env.docker}
+      DB_USER: ${POSTGRES_USER:?falta POSTGRES_USER en .env.docker}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?falta POSTGRES_PASSWORD en .env.docker}
+      JWT_SECRET: ${API_JWT_SECRET:?falta API_JWT_SECRET en .env.docker}
+      JWT_EXPIRES_IN: ${API_JWT_EXPIRES_IN:-15m}
+      CORS_ORIGINS: ${API_CORS_ORIGINS:-http://localhost:8080}
+      DB_SYNCHRONIZE: ${API_DB_SYNCHRONIZE:-false}
+      THROTTLE_LIMIT: ${API_THROTTLE_LIMIT:-20}
+      THROTTLE_TTL_MS: ${API_THROTTLE_TTL_MS:-60000}
     ports:
       - '${API_PORT:-8080}:3000'
 
