@@ -955,9 +955,21 @@ el npm 10 que trae Node 22, `npm ci` lo rechaza como desincronizado.
 En las pull requests también corre la revisión de dependencias de GitHub, que
 avisa si un cambio agrega un paquete con vulnerabilidades conocidas.
 
-`npm audit` informa hoy vulnerabilidades en dependencias ya existentes. Queda
-pendiente revisarlas una por una antes de actualizar: no se corrigen con
-`npm audit fix --force`, que puede cambiar versiones mayores sin control.
+`npm audit` no reporta vulnerabilidades. En la revisión final había seis en
+dependencias de producción, una crítica y cuatro altas, entre ellas `multer`,
+`proxy-addr` y `body-parser`, que llegaban a la imagen Docker. Se corrigieron
+con `npm audit fix`, sin `--force`, para no cambiar versiones mayores sin
+control. Los paquetes de Nest quedaron en la misma versión 12.6, y se quitó
+`@nestjs/mau`, una herramienta de la plantilla que el proyecto no usaba y que
+arrastraba vulnerabilidades altas.
+
+Para que no vuelva a pasar en silencio, el flujo de GitHub Actions ejecuta
+`npm audit --omit=dev --audit-level=high` después de `npm ci` y falla si
+aparece una vulnerabilidad alta o crítica en lo que llega a producción:
+
+```bash
+npm audit --omit=dev --audit-level=high
+```
 
 ## Deployment
 

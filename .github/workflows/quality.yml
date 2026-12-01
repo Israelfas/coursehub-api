@@ -57,6 +57,11 @@ jobs:
       - name: Instalar dependencias desde package-lock.json
         run: npm ci
 
+      # Lo que entra a la imagen Docker no puede llevar vulnerabilidades altas
+      # o criticas conocidas. Si aparece una nueva, el flujo falla aqui.
+      - name: Auditoria de dependencias de produccion
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Analisis estatico
         run: npm run lint
 
