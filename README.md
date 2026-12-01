@@ -1,34 +1,63 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# CourseHub API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST construida con NestJS para gestionar los cursos, estudiantes y
+matrículas de una institución educativa. Tiene cuentas con roles, un contrato
+OpenAPI versionado, pruebas automatizadas, una imagen Docker reproducible y
+avisos en tiempo real cuando se crea un curso.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Problema, alcance y actores
 
-## Description
+**Problema.** Una institución necesita publicar su oferta de cursos y llevar el
+registro de estudiantes y matrículas, sin que cualquiera pueda modificar los
+cursos ni leer datos personales.
 
-CourseHub API es una API REST construida con NestJS que gestiona cursos,
-estudiantes y matrículas.
+| Actor | Qué hace en la API |
+| ----- | ------------------ |
+| `student` | Se registra, inicia sesión, consulta los cursos y su propia identidad, y recibe el aviso de cursos nuevos. |
+| `teacher` | Crea cursos y edita solo los suyos; registra estudiantes y gestiona matrículas. |
+| `admin` | Todo lo anterior, además de eliminar cursos y estudiantes y listar las cuentas. |
+| Cliente externo | Consume la API a partir del contrato OpenAPI o de la colección de Postman. |
+
+**Dentro del alcance:** cuentas con JWT y roles, cursos con dueño, estudiantes,
+matrículas, contrato `/v1`, pruebas, integración continua, Docker y un aviso
+WebSocket.
+
+**Fuera del alcance:** interfaz web, calificaciones o pagos, varias instancias
+de la API y migraciones de base de datos. Lo que falta está en
+[Límites conocidos y mejora futura](#límites-conocidos-y-mejora-futura-priorizada).
+
+## Guía rápida
+
+| Quiero | Cómo | Detalle |
+| ------ | ---- | ------- |
+| Levantar la API sin instalar PostgreSQL | `cp .env.docker.example .env.docker` y `docker compose --env-file .env.docker up --build -d` | [Docker](#docker-imagen-y-entorno-reproducible) |
+| Ejecutar en local | `npm ci`, `cp .env.example .env` y `npm run start:dev` | [Puesta en marcha](#puesta-en-marcha) |
+| Ver el contrato | `/docs` y `/docs-json` con la API en marcha, fuera de producción | [Contrato OpenAPI](#contrato-openapi-y-versionado) |
+| Probar el flujo con un cliente | Colección de Postman o `npx newman run ...` | [Colección de Postman](#colección-de-postman) |
+| Correr las pruebas | `npm test` y `npm run test:e2e` | [Pruebas unitarias](#pruebas-unitarias), [Pruebas e2e](#pruebas-e2e) |
+| Verificar todo antes de subir | Lint, pruebas, auditoría y compilación | [Verificaciones locales](#verificaciones-locales-antes-de-subir-cambios) |
+
+Ningún comando necesita una credencial real: cada plantilla `.example` trae
+valores de práctica que la persona reemplaza por los suyos.
+
+## Índice
+
+- [Requisitos](#requisitos) y [variables de entorno](#variables-de-entorno)
+- [Puesta en marcha](#puesta-en-marcha) y [desarrollo y producción](#desarrollo-y-producción)
+- [Cuentas de usuario](#cuentas-de-usuario) y [autorización](#autorización-roles-y-propiedad)
+- [Controles de consumo](#controles-de-consumo) y [componentes transversales](#componentes-transversales)
+- [Capas del módulo de cursos](#capas-del-módulo-de-cursos) y [persistencia](#persistencia)
+- [Códigos de respuesta](#códigos-de-respuesta) y endpoints de [cursos](#endpoints-de-cursos), [estudiantes](#endpoints-de-estudiantes) y [matrículas](#endpoints-de-matrículas)
+- [Contrato OpenAPI y versionado](#contrato-openapi-y-versionado)
+- [Docker](#docker-imagen-y-entorno-reproducible), [carga básica](#carga-básica) y [extensión WebSocket](#extensión-avisos-de-cursos-por-websocket)
+- [Pruebas unitarias](#pruebas-unitarias), [pruebas e2e](#pruebas-e2e) y [verificaciones locales](#verificaciones-locales-antes-de-subir-cambios)
+- [Decisiones técnicas y su evidencia](#decisiones-técnicas-y-su-evidencia)
+- [Revisión final](#revisión-final)
+- [Límites conocidos y mejora futura](#límites-conocidos-y-mejora-futura-priorizada)
 
 ## Requisitos
 
-- Node.js 20 o superior.
+- Node.js 22 y npm 12, las versiones que usan GitHub Actions y la imagen Docker.
 - PostgreSQL 14 o superior en ejecución local.
 - Una base de datos vacía llamada `coursehub`:
 
@@ -662,28 +691,6 @@ El endpoint responde `409 Conflict` para una matrícula duplicada, `400 Bad Requ
 para un estudiante inactivo o datos inválidos, y `404 Not Found` si el estudiante o
 el curso no existen. Ejemplo de filtro: `GET /v1/enrollments?studentId=1&courseId=1`.
 
-## Project setup
-
-```bash
-$ npm install
-```
-
-Antes del primer arranque cree la base `coursehub` y su archivo `.env` como se
-indica en Requisitos y Variables de entorno.
-
-## Compile and run the project
-
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
-```
-
 ## Contrato OpenAPI y versionado
 
 ### Versión explícita en la URI
@@ -976,6 +983,7 @@ en cada push a `main` y en cada pull request:
 
 ```bash
 npm ci              # instala exactamente lo que fija package-lock.json
+npm audit --omit=dev --audit-level=high   # sin vulnerabilidades altas en producción
 npm run lint        # análisis estático
 npm test            # pruebas unitarias
 npm run test:e2e    # pruebas e2e contra coursehub_test
@@ -1004,58 +1012,129 @@ aparece una vulnerabilidad alta o crítica en lo que llega a producción:
 npm audit --omit=dev --audit-level=high
 ```
 
-## Deployment
+## Decisiones técnicas y su evidencia
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+### Arquitectura: la regla no depende de HTTP, TypeORM ni Socket.IO
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+**Decisión.** La regla de editar un curso vive en `UpdateCourseUseCase` y habla
+con dos puertos: `CourseRepository` para guardar y `AvisosDeCursos` para avisar.
+El controlador solo traduce HTTP; TypeORM y Socket.IO quedan en adaptadores.
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+**Por qué.** Es la regla con más riesgo, porque decide quién puede tocar un
+curso ajeno. Aislada, se prueba sin levantar la aplicación ni la base, y cambiar
+de ORM o de transporte no obliga a tocarla.
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+**Evidencia.** `src/courses/application/update-course.use-case.spec.ts` y
+`src/courses/courses.service.spec.ts` corren con dobles, sin PostgreSQL.
 
-## Observability
+**Límite aceptado.** El resto del CRUD sigue en servicios con TypeORM directo.
+Se separó solo donde había una regla que proteger.
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+### Seguridad: identidad, permiso y propiedad por separado
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+| Pregunta | Quién responde | Error |
+| -------- | -------------- | ----- |
+| ¿Quién eres? | `JwtAuthGuard` verifica firma y vencimiento del JWT | `401` |
+| ¿Tu rol puede hacer esto? | `RolesGuard` con `@Roles(...)` | `403` |
+| ¿Este curso es tuyo? | `UpdateCourseUseCase` compara `createdByUserId` | `403` |
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+Además, las contraseñas se guardan con bcrypt y ninguna respuesta incluye el
+hash. El login admite 5 intentos por minuto. Los datos personales de estudiantes
+solo los ve el personal. Swagger no se publica en producción, y los secretos
+llegan solo por variables de entorno.
 
-## Resources
+**Evidencia.** `test/courses.e2e-spec.ts` comprueba el 401 y el 403 sobre un
+curso ajeno. `test/estudiantes.e2e-spec.ts` comprueba los permisos de datos
+personales, y `test/contrato.e2e-spec.ts` que cada ruta protegida declare Bearer,
+401 y 403.
 
-Check out a few resources that may come in handy when working with NestJS:
+### Calidad: qué prueba detecta qué regresión
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observer](https://observer.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+| Si alguien... | Falla |
+| ------------- | ----- |
+| Quita la comprobación de dueño al editar un curso | `update-course.use-case.spec.ts` y el caso 403 de `courses.e2e-spec.ts` |
+| Deja una ruta sin guard | `contrato.e2e-spec.ts` y, en estudiantes o matrículas, `estudiantes.e2e-spec.ts` |
+| Documenta una ruta que no existe o un error con otro código | `contrato.e2e-spec.ts` |
+| Hace que un curso no guardado genere aviso | `courses.service.spec.ts` |
+| Agrega una dependencia de producción con una vulnerabilidad alta | El paso de auditoría de GitHub Actions |
+| Rompe el Dockerfile | El trabajo de construcción de la imagen en GitHub Actions |
 
-## Support
+GitHub Actions ejecuta lint, auditoría, pruebas unitarias, e2e contra un
+PostgreSQL desechable, compilación y la imagen Docker en cada push a `main` y en
+cada pull request.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+### Operación: otra persona la ejecuta sin recibir secretos
 
-## Stay in touch
+**Decisión.** Toda la configuración entra por variables de entorno validadas al
+arrancar. El repositorio solo contiene plantillas `.example` con valores de
+práctica. El entorno Docker usa nombres propios, `POSTGRES_*` y `API_*`, para
+que nunca tome el `.env` de desarrollo.
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+**Cómo inicia otra persona.** Clona, copia `.env.docker.example` como
+`.env.docker`, pone sus propias claves y ejecuta
+`docker compose --env-file .env.docker up --build -d`. Si falta una variable,
+Compose se detiene y la nombra; si un valor es inválido, la API no arranca y
+nombra la variable.
 
-## License
+**Evidencia.** La imagen se construye desde un clon limpio y en GitHub
+Actions. La imagen final no contiene `.env`, código fuente ni dependencias de
+desarrollo. Ver [Docker](#docker-imagen-y-entorno-reproducible).
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+### Extensión: un solo aviso por WebSocket
+
+Se eligió un único evento, `course.created`, del servidor al cliente y con
+JWT en el handshake. Resuelve un caso visible sin cambiar la API REST, y es lo
+bastante pequeño para probarlo, documentarlo y defenderlo. Ver
+[Extensión](#extensión-avisos-de-cursos-por-websocket).
+
+## Revisión final
+
+Se recorrió el proyecto con cinco preguntas verificables: arquitectura,
+seguridad, calidad, contrato y operación. Se registraron estos riesgos:
+
+| Riesgo | Impacto | Esfuerzo | Estado |
+| ------ | ------- | -------- | ------ |
+| Estudiantes y matrículas sin autenticación: cualquiera leía y borraba datos personales | Alto | Bajo | Corregido |
+| Dependencias de producción con vulnerabilidades conocidas dentro de la imagen: una crítica y cuatro altas | Alto | Bajo | Corregido |
+| `CoursesService` dependía de `CoursesGateway`: la lógica conocía Socket.IO | Medio | Bajo | Corregido |
+| Sin migraciones: el esquema depende de `synchronize` | Alto | Medio-alto | Mejora futura 1 |
+| El límite por dirección IP no distingue clientes detrás de un proxy | Medio | Medio | Mejora futura 2 |
+| Una conexión WebSocket sigue abierta después de que vence su token | Bajo | Medio | Mejora futura 3 |
+
+Cada corrección tiene su prueba y su documentación:
+
+| Corrección | Cómo se comprobó |
+| ---------- | ---------------- |
+| Estudiantes y matrículas exigen JWT y rol `admin` o `teacher`; eliminar un estudiante, `admin` | `test/estudiantes.e2e-spec.ts` y la prueba de contrato |
+| `npm audit fix` sin `--force`, paquetes de Nest alineados en 12.6, sin `@nestjs/mau` | `npm audit` en cero y un paso de auditoría en GitHub Actions |
+| Puerto `AvisosDeCursos` entre el servicio y el gateway | `src/courses/courses.service.spec.ts` y `test/avisos.e2e-spec.ts` |
+
+**Fuera de alcance de esta revisión:** no se reemplazó la arquitectura ni se
+agregaron funcionalidades nuevas. Solo se hicieron cambios pequeños que
+pudieran probarse antes del cierre.
+
+## Límites conocidos y mejora futura priorizada
+
+1. **Migraciones de base de datos. Prioridad alta.** Hoy las tablas se crean
+   con `synchronize` en desarrollo, en pruebas y en la base desechable de
+   Docker. Una base con datos reales necesita migraciones de TypeORM generadas y
+   revisadas, ejecutadas antes de iniciar la API, con `DB_SYNCHRONIZE=false` en
+   todo entorno que no sea de pruebas. Es lo primero porque, sin ellas, la API
+   no puede desplegarse sobre una base que ya tiene datos.
+2. **Límite de solicitudes detrás de un proxy.** El límite se aplica por
+   dirección IP. Detrás de un proxy o balanceador, todos los clientes compartirían
+   una sola dirección. Habría que confiar explícitamente en el proxy con
+   `trust proxy` para usar la IP real del cliente.
+3. **Vencimiento del token en WebSocket.** El JWT se verifica al conectar. Si
+   vence después, la conexión sigue recibiendo avisos públicos. Se resolvería
+   desconectando al cliente cuando llegue el vencimiento del token.
+4. **Una sola instancia.** Los avisos WebSocket y el límite de solicitudes viven
+   en la memoria de un proceso. Con varias instancias harían falta un adaptador
+   compartido, por ejemplo Redis, para ambos.
+5. **HTTPS.** El entorno Docker publica HTTP en el equipo local. En un despliegue
+   real la terminación TLS va en un proxy o en la plataforma.
+
+## Licencia
+
+Proyecto académico sin licencia de distribución (`UNLICENSED` en
+`package.json`).
