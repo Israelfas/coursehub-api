@@ -16,6 +16,17 @@ const PROTEGIDAS: Record<string, { prohibido: boolean }> = {
   'delete /v1/courses/{id}': { prohibido: true },
   'get /v1/users': { prohibido: true },
   'get /v1/auth/me': { prohibido: false },
+  'get /v1/students': { prohibido: true },
+  'post /v1/students': { prohibido: true },
+  'get /v1/students/{id}': { prohibido: true },
+  'patch /v1/students/{id}': { prohibido: true },
+  'delete /v1/students/{id}': { prohibido: true },
+  'patch /v1/students/{id}/status': { prohibido: true },
+  'get /v1/enrollments': { prohibido: true },
+  'post /v1/enrollments': { prohibido: true },
+  'delete /v1/enrollments/{id}': { prohibido: true },
+  'get /v1/students/{studentId}/enrollments': { prohibido: true },
+  'get /v1/courses/{courseId}/enrollments': { prohibido: true },
 };
 
 describe('Contrato OpenAPI (e2e)', () => {

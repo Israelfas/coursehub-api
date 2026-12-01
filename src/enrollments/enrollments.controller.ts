@@ -7,23 +7,35 @@ import {
   ParseIntPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { CreateEnrollmentDto } from './dto/create-enrollment.dto.js';
 import { EnrollmentsQueryDto } from './dto/enrollments-query.dto.js';
 import { EnrollmentsService } from './enrollments.service.js';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { UserRole } from '../users/entities/user-role.enum.js';
 import {
   Conflicto,
+  ConToken,
   DatosInvalidos,
   NoEncontrado,
+  Prohibido,
 } from '../openapi/respuestas.js';
 
+/** Las matriculas relacionan estudiantes y cursos: mismas reglas que estudiantes. */
 @ApiTags('enrollments')
 @Controller()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.TEACHER)
 export class EnrollmentsController {
   constructor(private readonly enrollmentsService: EnrollmentsService) {}
 
   @Get('enrollments')
+  @ConToken('/v1/enrollments')
+  @Prohibido('La cuenta no es admin ni teacher.', '/v1/enrollments')
   @ApiOkResponse({ description: 'Matrículas paginadas.' })
   @DatosInvalidos('Algún parámetro de consulta está fuera de rango.', {
     path: '/v1/enrollments?limit=999',
@@ -34,6 +46,8 @@ export class EnrollmentsController {
   }
 
   @Get('students/:studentId/enrollments')
+  @ConToken('/v1/students/12/enrollments')
+  @Prohibido('La cuenta no es admin ni teacher.', '/v1/students/12/enrollments')
   @ApiOkResponse({ description: 'Matrículas del estudiante.' })
   @NoEncontrado('No existe el estudiante.', {
     path: '/v1/students/12/enrollments',
@@ -47,6 +61,8 @@ export class EnrollmentsController {
   }
 
   @Get('courses/:courseId/enrollments')
+  @ConToken('/v1/courses/12/enrollments')
+  @Prohibido('La cuenta no es admin ni teacher.', '/v1/courses/12/enrollments')
   @ApiOkResponse({ description: 'Matrículas del curso.' })
   @NoEncontrado('No existe el curso.', {
     path: '/v1/courses/12/enrollments',
@@ -60,6 +76,8 @@ export class EnrollmentsController {
   }
 
   @Post('enrollments')
+  @ConToken('/v1/enrollments')
+  @Prohibido('La cuenta no es admin ni teacher.', '/v1/enrollments')
   @ApiCreatedResponse({ description: 'Matrícula creada.' })
   @DatosInvalidos('Datos inválidos o estudiante inactivo.', {
     path: '/v1/enrollments',
@@ -78,6 +96,8 @@ export class EnrollmentsController {
   }
 
   @Delete('enrollments/:id')
+  @ConToken('/v1/enrollments/12')
+  @Prohibido('La cuenta no es admin ni teacher.', '/v1/enrollments/12')
   @ApiOkResponse({ description: 'Matrícula cancelada.' })
   @NoEncontrado('No existe la matrícula.', {
     path: '/v1/enrollments/12',

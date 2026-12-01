@@ -249,9 +249,9 @@ acción*. Un JWT válido demuestra la identidad, no el permiso.
 
 | Rol       | Puede |
 | --------- | ----- |
-| `student` | Rol por defecto de toda cuenta nueva. No administra cursos. |
-| `teacher` | Crea cursos y modifica **solo los que creó**. |
-| `admin`   | Administra cualquier curso, incluido eliminarlo. |
+| `student` | Rol por defecto de toda cuenta nueva. Ve los cursos y su propia identidad; no administra cursos ni ve datos de otros estudiantes. |
+| `teacher` | Crea cursos y modifica **solo los que creó**. Registra estudiantes y gestiona matrículas. |
+| `admin`   | Administra cualquier curso, incluido eliminarlo, y es el único que elimina estudiantes. |
 
 Una cuenta nueva nace siempre como `student`, el rol de menor privilegio. El rol
 se cambia de forma explícita en la base; no hay ruta que permita a nadie
@@ -266,15 +266,25 @@ elevarse solo.
 | `POST /v1/courses`       | `admin` o `teacher`. El creador queda como dueño. |
 | `PATCH /v1/courses/:id`  | `admin`, o el `teacher` que creó ese curso. |
 | `DELETE /v1/courses/:id` | Solo `admin`. |
+| `GET`, `POST` y `PATCH` en `/v1/students` | `admin` o `teacher`. Son datos personales: nombre, correo y edad. |
+| `DELETE /v1/students/:id` | Solo `admin`. |
+| Todas las rutas de matrículas | `admin` o `teacher`. |
+
+Hasta la revisión final, estudiantes y matrículas eran públicos: cualquiera sin
+token podía listar sus datos, crearlos o borrarlos. Ahora la política se
+declara una sola vez en cada controlador, `@UseGuards(JwtAuthGuard, RolesGuard)`
+con `@Roles(UserRole.ADMIN, UserRole.TEACHER)`, y la ruta `DELETE` de
+estudiantes la sobrescribe con `@Roles(UserRole.ADMIN)`. Las pruebas de
+`test/estudiantes.e2e-spec.ts` comprueban el 401, el 403 y los permisos.
 
 El orden de los guards importa: `@UseGuards(JwtAuthGuard, RolesGuard)` comprueba
 primero la identidad y después el permiso. `RolesGuard` lee `request.user.role`,
 que solo existe si `JwtAuthGuard` ya verificó el token.
 
-**La propiedad se comprueba en el servicio, no en el guard.** Un guard de roles
-no sabe quién creó un curso sin consultarlo, y esa consulta pertenece al
-servicio. Por eso `PATCH` deja pasar a cualquier `teacher` en el guard y es
-`CoursesService.update` quien compara `createdByUserId` con el actor.
+**La propiedad se comprueba en el caso de uso, no en el guard.** Un guard de
+roles no sabe quién creó un curso sin consultarlo, y esa consulta pertenece a la
+regla de negocio. Por eso `PATCH` deja pasar a cualquier `teacher` en el guard y
+es `UpdateCourseUseCase` quien compara `createdByUserId` con el actor.
 
 **El dueño sale de la identidad autenticada, nunca del cuerpo HTTP.** Si el
 cliente pudiera enviar `createdByUserId`, cualquiera se declararía dueño de un
@@ -542,7 +552,8 @@ PATCH. Por ejemplo, `level` debe ser `beginner`, `intermediate` o `advanced`.
 
 ## Endpoints de estudiantes
 
-El recurso `students` se guarda en la tabla `students` de PostgreSQL.
+El recurso `students` se guarda en la tabla `students` de PostgreSQL. Todas sus
+rutas exigen el JWT de una cuenta `admin` o `teacher`, y eliminar exige `admin`.
 
 | Método | Endpoint               | Descripción                                                                     |
 | ------ | ---------------------- | ------------------------------------------------------------------------------- |
@@ -574,7 +585,7 @@ reglas de negocio `409`.
 ## Endpoints de matrículas
 
 Las matrículas relacionan un estudiante activo con un curso existente mediante
-claves foráneas. Las consultas devuelven también los datos públicos del estudiante
+claves foráneas. Todas sus rutas exigen el JWT de una cuenta `admin` o `teacher`. Las consultas devuelven también los datos públicos del estudiante
 y del curso, sin exponer el correo.
 
 | Método | Endpoint                           | Descripción                                                 |
@@ -955,6 +966,7 @@ tablas. Por eso el conjunto da el mismo resultado cada vez que se ejecuta.
 | `test/app.e2e-spec.ts` | Ruta pública `GET /`. |
 | `test/contrato.e2e-spec.ts` | Que cada operación del contrato OpenAPI exista en la API, que las rutas protegidas declaren Bearer, 401 y 403, que cada error documentado traiga un ejemplo de su propio código y que el contrato no exponga secretos. |
 | `test/avisos.e2e-spec.ts` | Extensión WebSocket: un cliente con JWT recibe `course.created` al crear un curso; sin token o con un token alterado la conexión se rechaza; un intento rechazado con 403 no genera aviso. |
+| `test/estudiantes.e2e-spec.ts` | Estudiantes y matrículas: 401 sin token, 403 para `student`, un `teacher` registra y matricula, y solo `admin` elimina un estudiante. |
 | `test/courses.e2e-spec.ts` | Ruta pública `GET /v1/courses`; ruta protegida `PATCH /v1/courses/:id` con el token del docente dueño; rechazos con 401 sin token, 403 con otro docente y 400 con un id inválido. |
 
 ## Verificaciones locales antes de subir cambios
