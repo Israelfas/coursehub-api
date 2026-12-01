@@ -35,6 +35,7 @@ de la API y migraciones de base de datos. Lo que falta está en
 | Ver el contrato | `/docs` y `/docs-json` con la API en marcha, fuera de producción | [Contrato OpenAPI](#contrato-openapi-y-versionado) |
 | Probar el flujo con un cliente | Colección de Postman o `npx newman run ...` | [Colección de Postman](#colección-de-postman) |
 | Correr las pruebas | `npm test` y `npm run test:e2e` | [Pruebas unitarias](#pruebas-unitarias), [Pruebas e2e](#pruebas-e2e) |
+| Preparar la demostración | `DEMO_PASSWORD=<clave> node scripts/preparar-demo.mjs` con Docker en marcha | [Demostración](#demostración) |
 | Verificar todo antes de subir | Lint, pruebas, auditoría y compilación | [Verificaciones locales](#verificaciones-locales-antes-de-subir-cambios) |
 
 Ningún comando necesita una credencial real: cada plantilla `.example` trae
@@ -51,6 +52,7 @@ valores de práctica que la persona reemplaza por los suyos.
 - [Contrato OpenAPI y versionado](#contrato-openapi-y-versionado)
 - [Docker](#docker-imagen-y-entorno-reproducible), [carga básica](#carga-básica) y [extensión WebSocket](#extensión-avisos-de-cursos-por-websocket)
 - [Pruebas unitarias](#pruebas-unitarias), [pruebas e2e](#pruebas-e2e) y [verificaciones locales](#verificaciones-locales-antes-de-subir-cambios)
+- [Demostración: preparación, guion y plan alterno](#demostración)
 - [Decisiones técnicas y su evidencia](#decisiones-técnicas-y-su-evidencia)
 - [Revisión final](#revisión-final)
 - [Límites conocidos y mejora futura](#límites-conocidos-y-mejora-futura-priorizada)
@@ -1011,6 +1013,53 @@ aparece una vulnerabilidad alta o crítica en lo que llega a producción:
 ```bash
 npm audit --omit=dev --audit-level=high
 ```
+
+## Demostración
+
+### Preparación: cuentas y datos de práctica
+
+La demostración no improvisa datos ni usa cuentas personales. Con el entorno
+Docker en marcha:
+
+```bash
+cp .env.docker.example .env.docker          # y reemplazar las claves de práctica
+docker compose --env-file .env.docker up --build -d
+DEMO_PASSWORD=<clave de práctica> node scripts/preparar-demo.mjs
+```
+
+`scripts/preparar-demo.mjs` deja:
+
+- Tres cuentas, una por rol: `demo.student@coursehub.test`,
+  `demo.teacher@coursehub.test` y `demo.admin@coursehub.test`. Las tres usan la
+  clave de `DEMO_PASSWORD`, que no queda escrita en ningún archivo. Los roles se
+  asignan dentro del contenedor de la base, porque la API no tiene una ruta para
+  elevar roles.
+- Tres cursos, dos estudiantes y una matrícula.
+
+Se puede ejecutar varias veces sin duplicar nada, y solo acepta `localhost`.
+Para correr la colección de Postman contra este entorno, el entorno local de
+Postman usa `baseUrl=http://localhost:8080` y la cuenta `demo.teacher`.
+
+### Guion
+
+| Parte | Qué se muestra | Cómo |
+| ----- | -------------- | ---- |
+| 1. Problema y alcance | Actores, qué hace la API y qué no | [Problema, alcance y actores](#problema-alcance-y-actores) |
+| 2. Arquitectura | `PATCH /v1/courses/:id`: controlador, caso de uso, puerto y repositorio TypeORM | `CoursesController` → `UpdateCourseUseCase` → `CourseRepository` → `TypeOrmCourseRepository` |
+| 3. Seguridad | 401 sin token, 403 con `student` y 200 con `teacher` en `GET /v1/students`; 403 al editar un curso ajeno | Postman con las cuentas de práctica |
+| 4. Calidad | Una prueba unitaria, una e2e y la automatización | `npm test`, `npm run test:e2e` y la última ejecución de GitHub Actions |
+| 5. Contrato y operación | OpenAPI, configuración externa y ejecución reproducible | `/docs` con `npm run start:dev`; `docker compose ps` y la colección con `npx newman run` contra `http://localhost:8080` |
+| 6. Extensión, límite y mejora | Aviso `course.created` en vivo; límites conocidos | `node scripts/escuchar-cursos.mjs` y crear un curso como `demo.teacher`; [Límites](#límites-conocidos-y-mejora-futura-priorizada) |
+
+Swagger no está en el entorno Docker porque corre en producción. Para la parte
+del contrato se usa la API local en desarrollo.
+
+### Plan alterno
+
+Si Docker o la red fallan durante la presentación, la API se levanta en local
+con `npm run start:dev` y el flujo se repite contra `http://localhost:3000`.
+Las capturas de la entrega y la salida de `newman` explican cada paso como
+contingencia, pero no reemplazan el sistema en funcionamiento.
 
 ## Decisiones técnicas y su evidencia
 
