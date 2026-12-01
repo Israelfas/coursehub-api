@@ -7,6 +7,7 @@ import {
 } from '@nestjs/websockets';
 import type { Namespace } from 'socket.io';
 import type { JwtPayload } from '../auth/types/jwt-payload.type.js';
+import type { AvisosDeCursos } from './application/ports/avisos-de-cursos.port.js';
 import { Course } from './entities/course.entity.js';
 
 /** Espacio de nombres versionado, igual que las rutas REST. */
@@ -21,9 +22,12 @@ export type CursoCreado = Pick<Course, 'id' | 'title' | 'level'>;
  * servidor a cliente cuando se crea un curso. No recibe mensajes ni reemplaza
  * ninguna ruta REST; crear, editar y borrar siguen pasando por HTTP con sus
  * guards, DTO y pruebas.
+ *
+ * Es la implementacion por WebSocket del puerto AvisosDeCursos: CoursesService
+ * solo conoce el puerto, no esta clase.
  */
 @WebSocketGateway({ namespace: ESPACIO_CURSOS })
-export class CoursesGateway implements OnGatewayInit {
+export class CoursesGateway implements OnGatewayInit, AvisosDeCursos {
   private readonly logger = new Logger(CoursesGateway.name);
 
   @WebSocketServer()

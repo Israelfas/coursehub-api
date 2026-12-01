@@ -388,6 +388,27 @@ usa.
 Solo se refactorizó esta operación. El resto del módulo sigue en `CoursesService`,
 porque la arquitectura no es la cantidad de carpetas.
 
+### Avisos de cursos: segundo puerto
+
+Crear un curso emite el aviso WebSocket de la semana 15. En la revisión final
+se detectó que `CoursesService` dependía directamente de `CoursesGateway`, es
+decir, de Socket.IO: la lógica de cursos conocía el transporte. Se corrigió con
+el mismo patrón del caso de uso:
+
+```
+CoursesService  →  AvisosDeCursos  →  CoursesGateway  →  Socket.IO
+                      (puerto)          (adaptador)
+```
+
+`CoursesModule` decide la implementación con
+`{ provide: AVISOS_DE_CURSOS, useExisting: CoursesGateway }`. Cambiar el
+WebSocket por una cola de mensajes, o apagar los avisos, no obliga a tocar
+`CoursesService`.
+
+`src/courses/courses.service.spec.ts` lo comprueba sin Socket.IO ni base de
+datos: el aviso sale con el curso ya guardado y su id real, y si guardar
+falla no se avisa de un curso que no existe.
+
 ## Persistencia
 
 Los tres recursos se guardan en PostgreSQL mediante TypeORM.

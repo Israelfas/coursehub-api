@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsOrder, Repository } from 'typeorm';
 import { CoursesQueryDto } from './dto/courses-query.dto.js';
 import { CreateCourseDto } from './dto/create-course.dto.js';
 import { AuthenticatedUser } from '../auth/types/jwt-payload.type.js';
-import { CoursesGateway } from './courses.gateway.js';
+import { AVISOS_DE_CURSOS } from './application/ports/avisos-de-cursos.port.js';
+import type { AvisosDeCursos } from './application/ports/avisos-de-cursos.port.js';
 import { Course } from './entities/course.entity.js';
 
 type PaginatedCourses = {
@@ -17,7 +18,9 @@ export class CoursesService {
   constructor(
     @InjectRepository(Course)
     private readonly courses: Repository<Course>,
-    private readonly avisos: CoursesGateway,
+    // El servicio avisa a traves de un puerto: no depende de Socket.IO.
+    @Inject(AVISOS_DE_CURSOS)
+    private readonly avisos: AvisosDeCursos,
   ) {}
 
   async findAll(query: CoursesQueryDto): Promise<PaginatedCourses> {
